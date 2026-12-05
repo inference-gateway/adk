@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.35.1](https://github.com/inference-gateway/adk/compare/v0.35.0...v0.35.1) (2026-12-05)
+
+### 👷 CI
+
+* **deps:** bump github.com/redis/go-redis/v9 from 9.23.0 to 9.24.0 in the gomod group across 1 directory ([#446](https://github.com/inference-gateway/adk/issues/446)) ([9d995ea](https://github.com/inference-gateway/adk/commit/9d995eadeb67a856fd364aa692b9d883d62defe6))
+* **deps:** bump the github-actions group with 3 updates ([#445](https://github.com/inference-gateway/adk/issues/445)) ([e80aa8b](https://github.com/inference-gateway/adk/commit/e80aa8b728a0e6c9d93d73d90add12a2ccbdf902))
+
+### 📚 Documentation
+
+* sync generated types with schemas v1.15.1 ([#447](https://github.com/inference-gateway/adk/issues/447)) ([0bfded9](https://github.com/inference-gateway/adk/commit/0bfded990f2926e656c4128edd0e2ff2740b6a92))
+
 ## [0.35.0](https://github.com/inference-gateway/adk/compare/v0.34.2...v0.35.0) (2026-11-21)
 
 ### ✨ Features
