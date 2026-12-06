@@ -1,6 +1,6 @@
 module github.com/inference-gateway/adk/examples/queue-storage/redis/client
 
-go 1.27.3
+go 1.27.4
 
 replace github.com/inference-gateway/adk => ../../../../
 
