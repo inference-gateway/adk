@@ -22,7 +22,8 @@ type Schema struct {
 	Components struct {
 		Schemas struct {
 			Provider struct {
-				Enum []string `yaml:"enum"`
+				Enum    []string       `yaml:"enum"`
+				Configs map[string]any `yaml:"x-provider-configs"`
 			} `yaml:"Provider"`
 		} `yaml:"schemas"`
 	} `yaml:"components"`
@@ -53,6 +54,7 @@ func main() {
 	}
 
 	sort.Strings(providers)
+	keyedProviders := configuredProviders(providers, schema.Components.Schemas.Provider.Configs)
 
 	repoRoot := "."
 
@@ -84,7 +86,7 @@ func main() {
 	mdStartMarker := "<!-- providers:start -->"
 	mdEndMarker := "<!-- providers:end -->"
 
-	envBlock := generateEnvBlock(providers, envStartMarker, envEndMarker)
+	envBlock := generateEnvBlock(keyedProviders, envStartMarker, envEndMarker)
 	for _, rel := range envFiles {
 		path := filepath.Join(repoRoot, rel)
 		if err := replaceBetween(path, envStartMarker, envEndMarker, envBlock); err != nil {
@@ -94,7 +96,7 @@ func main() {
 		}
 	}
 
-	composeBlock := generateComposeBlock(providers, envStartMarker, envEndMarker)
+	composeBlock := generateComposeBlock(keyedProviders, envStartMarker, envEndMarker)
 	for _, rel := range composeFiles {
 		path := filepath.Join(repoRoot, rel)
 		if err := replaceBetween(path, envStartMarker, envEndMarker, composeBlock); err != nil {
@@ -123,6 +125,18 @@ func main() {
 			fmt.Printf("updated %s\n", rel)
 		}
 	}
+}
+
+// configuredProviders keeps the providers that have an x-provider-configs entry.
+// The gateway's built-in `local` provider has none - it needs no API key.
+func configuredProviders(providers []string, configs map[string]any) []string {
+	var keyed []string
+	for _, p := range providers {
+		if _, ok := configs[p]; ok {
+			keyed = append(keyed, p)
+		}
+	}
+	return keyed
 }
 
 // generateEnvBlock creates the marker-delimited block for .env.example files.
