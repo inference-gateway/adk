@@ -96,6 +96,7 @@ Via the included Inference Gateway:
 - Google (Gemini)
 - Groq
 - llama.cpp
+- Local
 - MiniMax
 - Mirelo
 - Mistral
