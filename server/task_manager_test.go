@@ -866,41 +866,49 @@ func TestDefaultTaskManager_IsTaskPaused(t *testing.T) {
 }
 
 func TestDefaultTaskManager_PollTaskStatus_InputRequired(t *testing.T) {
-	logger := zap.NewNop()
-	taskManager := server.NewDefaultTaskManager(logger)
+	interruptedStates := []types.TaskState{types.TaskStateInputRequired, types.TaskStateAuthRequired}
 
-	t.Run("polling returns when task reaches input-required state", func(t *testing.T) {
-		task := taskManager.CreateTask("test-context", types.TaskStateWorking, nil)
+	for _, state := range interruptedStates {
+		t.Run("polling returns when task reaches "+string(state)+" state", func(t *testing.T) {
+			logger := zap.NewNop()
+			taskManager := server.NewDefaultTaskManager(logger)
 
-		err := taskManager.GetStorage().EnqueueTask(context.Background(), task, "test-request-id")
-		assert.NoError(t, err)
+			task := taskManager.CreateTask("test-context", types.TaskStateWorking, nil)
 
-		resultChan := make(chan *types.Task, 1)
-		errorChan := make(chan error, 1)
+			err := taskManager.GetStorage().EnqueueTask(context.Background(), task, "test-request-id")
+			assert.NoError(t, err)
 
-		go func() {
-			result, err := taskManager.PollTaskStatus(task.ID, 10*time.Millisecond, 1*time.Second)
-			if err != nil {
-				errorChan <- err
+			resultChan := make(chan *types.Task, 1)
+			errorChan := make(chan error, 1)
+
+			go func() {
+				result, err := taskManager.PollTaskStatus(task.ID, 10*time.Millisecond, 1*time.Second)
+				if err != nil {
+					errorChan <- err
+				} else {
+					resultChan <- result
+				}
+			}()
+
+			time.Sleep(50 * time.Millisecond)
+
+			if state == types.TaskStateInputRequired {
+				err = taskManager.PauseTaskForInput(task.ID, nil)
 			} else {
-				resultChan <- result
+				err = taskManager.UpdateState(task.ID, state)
 			}
-		}()
+			assert.NoError(t, err)
 
-		time.Sleep(50 * time.Millisecond)
-
-		err = taskManager.PauseTaskForInput(task.ID, nil)
-		assert.NoError(t, err)
-
-		select {
-		case result := <-resultChan:
-			assert.Equal(t, types.TaskStateInputRequired, result.Status.State)
-		case err := <-errorChan:
-			t.Fatalf("Polling failed with error: %v", err)
-		case <-time.After(2 * time.Second):
-			t.Fatal("Polling did not complete within timeout")
-		}
-	})
+			select {
+			case result := <-resultChan:
+				assert.Equal(t, state, result.Status.State)
+			case err := <-errorChan:
+				t.Fatalf("Polling failed with error: %v", err)
+			case <-time.After(2 * time.Second):
+				t.Fatal("Polling did not complete within timeout")
+			}
+		})
+	}
 }
 
 func TestDefaultTaskManager_InputRequiredWorkflow(t *testing.T) {

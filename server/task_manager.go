@@ -43,7 +43,7 @@ type TaskManager interface {
 	// CleanupCompletedTasks removes old completed tasks from memory
 	CleanupCompletedTasks()
 
-	// PollTaskStatus periodically checks the status of a task until it is completed or failed
+	// PollTaskStatus periodically checks the status of a task until it reaches a terminal or interrupted (input-required or auth-required) state, or the timeout elapses
 	PollTaskStatus(taskID string, interval time.Duration, timeout time.Duration) (*types.Task, error)
 
 	// GetConversationHistory retrieves conversation history for a context ID
@@ -526,7 +526,7 @@ func (tm *DefaultTaskManager) CleanupCompletedTasks() {
 	}
 }
 
-// PollTaskStatus periodically checks the status of a task until it is completed or failed
+// PollTaskStatus periodically checks the status of a task until it reaches a terminal or interrupted (input-required or auth-required) state, or the timeout elapses
 func (tm *DefaultTaskManager) PollTaskStatus(taskID string, interval time.Duration, timeout time.Duration) (*types.Task, error) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -542,7 +542,7 @@ func (tm *DefaultTaskManager) PollTaskStatus(taskID string, interval time.Durati
 				return nil, NewTaskNotFoundError(taskID)
 			}
 
-			if task.Status.State.IsTerminal() || task.Status.State == types.TaskStateInputRequired {
+			if isTerminalOrInterrupted(task.Status.State) {
 				return task, nil
 			}
 

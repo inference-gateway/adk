@@ -36,10 +36,10 @@ func NewAssistantMessage(messageID string, parts []Part) *Message {
 }
 
 // NewTextPart creates a text part for a message
+//
+// Deprecated: Use CreateTextPart.
 func NewTextPart(text string) Part {
-	return Part{
-		Text: &text,
-	}
+	return CreateTextPart(text)
 }
 
 // NewToolCallPart creates a tool call part for a message
@@ -54,6 +54,8 @@ func NewToolCallPart(toolCallID, toolName string, arguments map[string]any) Part
 }
 
 // NewDataPart creates a generic data part for a message
+//
+// Deprecated: Use CreateDataPart.
 func NewDataPart(data map[string]any) Part {
 	return CreateDataPart(data)
 }
@@ -69,7 +71,7 @@ func NewStreamingStatusMessage(messageID, status string, metadata map[string]any
 		MessageID: messageID,
 		Role:      RoleAgent,
 		Parts: []Part{
-			NewDataPart(data),
+			CreateDataPart(data),
 		},
 	}
 }
@@ -80,7 +82,7 @@ func NewInputRequiredMessage(toolCallID, message string) *Message {
 		MessageID: fmt.Sprintf("input-required-%s", toolCallID),
 		Role:      RoleAgent,
 		Parts: []Part{
-			NewTextPart(message),
+			CreateTextPart(message),
 		},
 	}
 }
