@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.35.2](https://github.com/inference-gateway/adk/compare/v0.35.1...v0.35.2) (2026-12-07)
+
+### ♻️ Improvements
+
+* **server:** extract decodeEventData helper and log swallowed CloudEvent decode errors ([#460](https://github.com/inference-gateway/adk/issues/460)) ([86efca3](https://github.com/inference-gateway/adk/commit/86efca3f58a65ec406e225594149d5753fe7c821))
+* **server:** reuse writeStatusUpdate for SSE status updates ([#458](https://github.com/inference-gateway/adk/issues/458)) ([f9be63a](https://github.com/inference-gateway/adk/commit/f9be63a5dc6914b73b497a4d61a1a1ba84ccce2e))
+* **types:** deprecate NewTextPart and NewDataPart as aliases of CreateTextPart and CreateDataPart ([#459](https://github.com/inference-gateway/adk/issues/459)) ([8ac2796](https://github.com/inference-gateway/adk/commit/8ac27969422694989d8fece5d49dd553a90d80a9))
+
+### 🐛 Bug Fixes
+
+* **server:** poll tasks until terminal or interrupted state, reusing the shared predicate ([#457](https://github.com/inference-gateway/adk/issues/457)) ([a968a5d](https://github.com/inference-gateway/adk/commit/a968a5da39c2429ca3d35bb98ee5fabfac14c0a1))
+
+### 👷 CI
+
+* **deps:** bump the github-actions group with 2 updates ([#455](https://github.com/inference-gateway/adk/issues/455)) ([fbe8eaa](https://github.com/inference-gateway/adk/commit/fbe8eaa919a125b33c24ca6dac69e7c51619d3ce))
+* **deps:** bump the gomod group across 1 directory with 12 updates ([#456](https://github.com/inference-gateway/adk/issues/456)) ([407fcc5](https://github.com/inference-gateway/adk/commit/407fcc56f2cbd252ed50c5b835326b96f1519fe0))
+
+### 🔧 Miscellaneous
+
+* **deps:** bump flox dependencies to latest ([#448](https://github.com/inference-gateway/adk/issues/448)) ([573efdd](https://github.com/inference-gateway/adk/commit/573efddf6347ff377dbd6e5438ce3b13fbf86d52))
+* **deps:** bump oapi-codegen to v2.9.0 ([#461](https://github.com/inference-gateway/adk/issues/461)) ([874be6d](https://github.com/inference-gateway/adk/commit/874be6d3a8df5d62194dbabbea6cddad8d1bb61c))
+* sync generated types with schemas v1.17.1 ([#449](https://github.com/inference-gateway/adk/issues/449)) ([2f03788](https://github.com/inference-gateway/adk/commit/2f0378805da34497abf61b174b46fa4466294919))
+
 ## [0.35.1](https://github.com/inference-gateway/adk/compare/v0.35.0...v0.35.1) (2026-12-05)
 
 ### 👷 CI
