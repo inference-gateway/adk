@@ -67,7 +67,7 @@ func TestUsageMetadata_BackgroundTaskHandler(t *testing.T) {
 			{
 				Role: "user",
 				Parts: []types.Part{
-					types.NewTextPart("Hello, can you help me?"),
+					types.CreateTextPart("Hello, can you help me?"),
 				},
 			},
 		},
@@ -144,7 +144,7 @@ func TestUsageMetadata_StreamingTaskHandler(t *testing.T) {
 			{
 				Role: "user",
 				Parts: []types.Part{
-					types.NewTextPart("Can you assist me?"),
+					types.CreateTextPart("Can you assist me?"),
 				},
 			},
 		},
@@ -235,7 +235,7 @@ func TestUsageMetadata_BackgroundTaskHandler_Disabled(t *testing.T) {
 		History: []types.Message{
 			{
 				Role:  "user",
-				Parts: []types.Part{types.NewTextPart("Hello")},
+				Parts: []types.Part{types.CreateTextPart("Hello")},
 			},
 		},
 	}
@@ -298,7 +298,7 @@ func TestUsageMetadata_StreamingTaskHandler_Disabled(t *testing.T) {
 		History: []types.Message{
 			{
 				Role:  "user",
-				Parts: []types.Part{types.NewTextPart("Hello")},
+				Parts: []types.Part{types.CreateTextPart("Hello")},
 			},
 		},
 	}
@@ -341,7 +341,7 @@ func TestRunWithStream_CountsTrailingUsageChunk(t *testing.T) {
 	tracker := NewUsageTracker()
 	ctx := context.WithValue(context.Background(), UsageTrackerContextKey, tracker)
 	eventChan, err := agent.RunWithStream(ctx, []types.Message{
-		{Role: "user", Parts: []types.Part{types.NewTextPart("hello")}},
+		{Role: "user", Parts: []types.Part{types.CreateTextPart("hello")}},
 	})
 	require.NoError(t, err)
 

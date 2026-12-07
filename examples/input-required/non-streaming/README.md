@@ -187,7 +187,7 @@ func demonstrateInputRequiredFlow(a2aClient client.A2AClient, initialMessage str
     // Create message from user input
     message := types.Message{
         Role:      "user",
-        Parts:     []types.Part{types.NewTextPart(initialMessage)},
+        Parts:     []types.Part{types.CreateTextPart(initialMessage)},
     }
 
     // Send initial message
