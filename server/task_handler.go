@@ -39,6 +39,20 @@ func taskInputMessage(task *types.Task) *types.Message {
 	}
 }
 
+// decodeEventData decodes a CloudEvent payload into target. On failure it logs a
+// warning naming the event so callers can skip it knowingly instead of silently
+// dropping the payload, and reports false.
+func decodeEventData(logger *zap.Logger, event cloudevents.Event, target any) bool {
+	if err := event.DataAs(target); err != nil {
+		logger.Warn("skipping undecodable event data",
+			zap.String("event_type", event.Type()),
+			zap.String("event_id", event.ID()),
+			zap.Error(err))
+		return false
+	}
+	return true
+}
+
 // A2AProtocolHandler defines the interface for handling A2A protocol requests
 type A2AProtocolHandler interface {
 	// HandleMessageSend processes SendMessage requests
@@ -205,48 +219,51 @@ func (bth *DefaultBackgroundTaskHandler) processWithAgentBackground(ctx context.
 		switch eventType {
 		case types.EventTaskStatusChanged:
 			var statusData types.TaskStatus
-			if err := event.DataAs(&statusData); err == nil {
-				task.Status.State = statusData.State
-				if statusData.Message != nil {
-					task.Status.Message = statusData.Message
-				}
+			if !decodeEventData(bth.logger, event, &statusData) {
+				break
+			}
+			task.Status.State = statusData.State
+			if statusData.Message != nil {
+				task.Status.Message = statusData.Message
+			}
 
-				bth.logger.Info("background task status changed",
-					zap.String("task_id", task.ID),
-					zap.String("state", string(statusData.State)))
+			bth.logger.Info("background task status changed",
+				zap.String("task_id", task.ID),
+				zap.String("state", string(statusData.State)))
 
-				if statusData.State.IsTerminal() {
-					bth.populateTaskMetadata(task, usageTracker)
-					return task, nil
-				}
+			if statusData.State.IsTerminal() {
+				bth.populateTaskMetadata(task, usageTracker)
+				return task, nil
 			}
 
 		case types.EventIterationCompleted:
 			var iterationMessage types.Message
-			if err := event.DataAs(&iterationMessage); err == nil {
-				finalMessage = &iterationMessage
-				bth.logger.Debug("captured iteration message",
-					zap.String("task_id", task.ID),
-					zap.String("message_id", iterationMessage.MessageID))
+			if !decodeEventData(bth.logger, event, &iterationMessage) {
+				break
 			}
+			finalMessage = &iterationMessage
+			bth.logger.Debug("captured iteration message",
+				zap.String("task_id", task.ID),
+				zap.String("message_id", iterationMessage.MessageID))
 
 		case types.EventInputRequired:
 			var inputMessage types.Message
-			if err := event.DataAs(&inputMessage); err == nil {
-				if task.History == nil {
-					task.History = []types.Message{}
-				}
-				task.History = append(task.History, inputMessage)
-
-				task.Status.State = types.TaskStateInputRequired
-				task.Status.Message = &inputMessage
-
-				bth.logger.Info("background task paused for user input",
-					zap.String("task_id", task.ID),
-					zap.String("state", string(task.Status.State)))
-
-				return task, nil
+			if !decodeEventData(bth.logger, event, &inputMessage) {
+				break
 			}
+			if task.History == nil {
+				task.History = []types.Message{}
+			}
+			task.History = append(task.History, inputMessage)
+
+			task.Status.State = types.TaskStateInputRequired
+			task.Status.Message = &inputMessage
+
+			bth.logger.Info("background task paused for user input",
+				zap.String("task_id", task.ID),
+				zap.String("state", string(task.Status.State)))
+
+			return task, nil
 
 		case types.EventDelta:
 			continue
@@ -383,7 +400,7 @@ func (sth *DefaultStreamingTaskHandler) HandleStreamingTask(ctx context.Context,
 		for event := range eventChan {
 			if event.Type() == types.EventTaskStatusChanged {
 				var statusData types.TaskStatus
-				if err := event.DataAs(&statusData); err == nil && statusData.State.IsTerminal() {
+				if decodeEventData(sth.logger, event, &statusData) && statusData.State.IsTerminal() {
 					sth.populateTaskMetadata(task, usageTracker)
 				}
 			}
@@ -645,8 +662,7 @@ func (h *DefaultA2AProtocolHandler) writeSSEInternalError(c *gin.Context, id *ty
 // the task and streams it as an artifactUpdate response. Undecodable events are skipped.
 func (h *DefaultA2AProtocolHandler) writeArtifactUpdate(c *gin.Context, id *types.Value, task *types.Task, event cloudevents.Event) error {
 	var update types.TaskArtifactUpdateEvent
-	if err := event.DataAs(&update); err != nil {
-		h.logger.Warn("skipping undecodable artifact update", zap.String("task_id", task.ID), zap.Error(err))
+	if !decodeEventData(h.logger, event, &update) {
 		return nil
 	}
 	update.TaskID = task.ID
@@ -736,14 +752,15 @@ func (h *DefaultA2AProtocolHandler) HandleMessageStream(c *gin.Context, req type
 		switch event.Type() {
 		case types.EventDelta:
 			var deltaMessage types.Message
-			if err := event.DataAs(&deltaMessage); err == nil {
-				task.Status.Message = &deltaMessage
-				task.Status.State = types.TaskStateWorking
+			if !decodeEventData(h.logger, event, &deltaMessage) {
+				break
+			}
+			task.Status.Message = &deltaMessage
+			task.Status.State = types.TaskStateWorking
 
-				if err := h.writeStatusUpdate(c, req.ID, task, task.Status); err != nil {
-					h.logger.Error("failed to write delta", zap.Error(err))
-					return
-				}
+			if err := h.writeStatusUpdate(c, req.ID, task, task.Status); err != nil {
+				h.logger.Error("failed to write delta", zap.Error(err))
+				return
 			}
 
 		case types.EventTaskArtifactUpdated:
@@ -754,93 +771,98 @@ func (h *DefaultA2AProtocolHandler) HandleMessageStream(c *gin.Context, req type
 
 		case types.EventIterationCompleted:
 			var iterationMessage types.Message
-			if err := event.DataAs(&iterationMessage); err == nil {
-				task.History = append(task.History, iterationMessage)
-				h.logger.Debug("stored iteration completed message to history",
-					zap.String("task_id", task.ID),
-					zap.String("message_id", iterationMessage.MessageID),
-					zap.Int("history_size", len(task.History)))
+			if !decodeEventData(h.logger, event, &iterationMessage) {
+				break
 			}
+			task.History = append(task.History, iterationMessage)
+			h.logger.Debug("stored iteration completed message to history",
+				zap.String("task_id", task.ID),
+				zap.String("message_id", iterationMessage.MessageID),
+				zap.Int("history_size", len(task.History)))
 
 		case types.EventTaskStatusChanged:
 			var statusData types.TaskStatus
-			if err := event.DataAs(&statusData); err == nil {
-				h.logger.Info("task state changed",
-					zap.String("task_id", task.ID),
-					zap.String("new_state", string(statusData.State)))
+			if !decodeEventData(h.logger, event, &statusData) {
+				break
+			}
+			h.logger.Info("task state changed",
+				zap.String("task_id", task.ID),
+				zap.String("new_state", string(statusData.State)))
 
-				task.Status.State = statusData.State
+			task.Status.State = statusData.State
 
-				if err := h.writeStatusUpdate(c, req.ID, task, statusData); err != nil {
-					h.logger.Error("failed to write status change", zap.Error(err))
-					return
-				}
+			if err := h.writeStatusUpdate(c, req.ID, task, statusData); err != nil {
+				h.logger.Error("failed to write status change", zap.Error(err))
+				return
 			}
 
 		case types.EventInputRequired:
 			var inputMessage types.Message
-			if err := event.DataAs(&inputMessage); err == nil {
-				task.History = append(task.History, inputMessage)
-				task.Status.State = types.TaskStateInputRequired
-				task.Status.Message = &inputMessage
+			if !decodeEventData(h.logger, event, &inputMessage) {
+				break
+			}
+			task.History = append(task.History, inputMessage)
+			task.Status.State = types.TaskStateInputRequired
+			task.Status.Message = &inputMessage
 
-				h.logger.Info("streaming task paused for user input",
-					zap.String("task_id", task.ID),
-					zap.Stringp("context_id", task.ContextID))
+			h.logger.Info("streaming task paused for user input",
+				zap.String("task_id", task.ID),
+				zap.Stringp("context_id", task.ContextID))
 
-				if err := h.writeStatusUpdate(c, req.ID, task, types.TaskStatus{
-					State:   types.TaskStateInputRequired,
-					Message: &inputMessage,
-				}); err != nil {
-					h.logger.Error("failed to write input-required status", zap.Error(err))
-					return
-				}
-
-				if err := h.taskManager.UpdateTask(task); err != nil {
-					h.logger.Error("failed to save input-required task",
-						zap.String("task_id", task.ID),
-						zap.Error(err))
-				}
+			if err := h.writeStatusUpdate(c, req.ID, task, types.TaskStatus{
+				State:   types.TaskStateInputRequired,
+				Message: &inputMessage,
+			}); err != nil {
+				h.logger.Error("failed to write input-required status", zap.Error(err))
 				return
 			}
+
+			if err := h.taskManager.UpdateTask(task); err != nil {
+				h.logger.Error("failed to save input-required task",
+					zap.String("task_id", task.ID),
+					zap.Error(err))
+			}
+			return
 
 		case types.EventTaskInterrupted:
 			var interruptMessage types.Message
-			if err := event.DataAs(&interruptMessage); err == nil {
-				task.History = append(task.History, interruptMessage)
-				task.Status.State = types.TaskStateCanceled
-
-				h.logger.Info("streaming task was interrupted",
-					zap.String("task_id", task.ID),
-					zap.Stringp("context_id", task.ContextID))
-
-				if err := h.taskManager.UpdateTask(task); err != nil {
-					h.logger.Error("failed to save interrupted task",
-						zap.String("task_id", task.ID),
-						zap.Error(err))
-				}
-				return
+			if !decodeEventData(h.logger, event, &interruptMessage) {
+				break
 			}
+			task.History = append(task.History, interruptMessage)
+			task.Status.State = types.TaskStateCanceled
+
+			h.logger.Info("streaming task was interrupted",
+				zap.String("task_id", task.ID),
+				zap.Stringp("context_id", task.ContextID))
+
+			if err := h.taskManager.UpdateTask(task); err != nil {
+				h.logger.Error("failed to save interrupted task",
+					zap.String("task_id", task.ID),
+					zap.Error(err))
+			}
+			return
 
 		case types.EventStreamFailed:
 			var errorMessage types.Message
-			if err := event.DataAs(&errorMessage); err == nil {
-				task.History = append(task.History, errorMessage)
-				task.Status.State = types.TaskStateFailed
-				task.Status.Message = &errorMessage
-
-				h.logger.Error("streaming task failed",
-					zap.String("task_id", task.ID))
-
-				if err := h.taskManager.UpdateTask(task); err != nil {
-					h.logger.Error("failed to save failed task",
-						zap.String("task_id", task.ID),
-						zap.Error(err))
-				}
-
-				h.writeSSEInternalError(c, req.ID, "streaming failed")
-				return
+			if !decodeEventData(h.logger, event, &errorMessage) {
+				break
 			}
+			task.History = append(task.History, errorMessage)
+			task.Status.State = types.TaskStateFailed
+			task.Status.Message = &errorMessage
+
+			h.logger.Error("streaming task failed",
+				zap.String("task_id", task.ID))
+
+			if err := h.taskManager.UpdateTask(task); err != nil {
+				h.logger.Error("failed to save failed task",
+					zap.String("task_id", task.ID),
+					zap.Error(err))
+			}
+
+			h.writeSSEInternalError(c, req.ID, "streaming failed")
+			return
 		}
 	}
 
@@ -1122,13 +1144,14 @@ func (h *DefaultA2AProtocolHandler) HandleTaskResubscribe(c *gin.Context, req ty
 		switch event.Type() {
 		case types.EventDelta:
 			var deltaMessage types.Message
-			if err := event.DataAs(&deltaMessage); err == nil {
-				task.Status.Message = &deltaMessage
-				task.Status.State = types.TaskStateWorking
-				if err := h.writeStatusUpdate(c, req.ID, task, task.Status); err != nil {
-					h.logger.Error("failed to write delta", zap.Error(err))
-					return
-				}
+			if !decodeEventData(h.logger, event, &deltaMessage) {
+				break
+			}
+			task.Status.Message = &deltaMessage
+			task.Status.State = types.TaskStateWorking
+			if err := h.writeStatusUpdate(c, req.ID, task, task.Status); err != nil {
+				h.logger.Error("failed to write delta", zap.Error(err))
+				return
 			}
 
 		case types.EventTaskArtifactUpdated:
@@ -1139,12 +1162,13 @@ func (h *DefaultA2AProtocolHandler) HandleTaskResubscribe(c *gin.Context, req ty
 
 		case types.EventTaskStatusChanged:
 			var statusData types.TaskStatus
-			if err := event.DataAs(&statusData); err == nil {
-				task.Status.State = statusData.State
-				if err := h.writeStatusUpdate(c, req.ID, task, statusData); err != nil {
-					h.logger.Error("failed to write status change", zap.Error(err))
-					return
-				}
+			if !decodeEventData(h.logger, event, &statusData) {
+				break
+			}
+			task.Status.State = statusData.State
+			if err := h.writeStatusUpdate(c, req.ID, task, statusData); err != nil {
+				h.logger.Error("failed to write status change", zap.Error(err))
+				return
 			}
 		}
 	}
