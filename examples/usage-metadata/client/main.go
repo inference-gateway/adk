@@ -88,7 +88,7 @@ func main() {
 		// Create message
 		message := types.Message{
 			Role:  types.RoleUser,
-			Parts: []types.Part{types.NewTextPart(tc.prompt)},
+			Parts: []types.Part{types.CreateTextPart(tc.prompt)},
 		}
 
 		// Send the task
@@ -199,7 +199,7 @@ func runStreamingDemo(ctx context.Context, a2aClient client.A2AClient, logger *z
 
 	message := types.Message{
 		Role:  types.RoleUser,
-		Parts: []types.Part{types.NewTextPart(prompt)},
+		Parts: []types.Part{types.CreateTextPart(prompt)},
 	}
 
 	blocking := false

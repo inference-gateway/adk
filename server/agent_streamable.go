@@ -222,7 +222,7 @@ func (a *OpenAICompatibleAgentImpl) RunWithStream(ctx context.Context, messages 
 							string(types.TaskStateFailed),
 							map[string]any{"error": errorText},
 						)
-						errorMessage.Parts = append(errorMessage.Parts, types.NewTextPart(errorText))
+						errorMessage.Parts = append(errorMessage.Parts, types.CreateTextPart(errorText))
 						errorMessage.TaskID = taskID
 						errorMessage.ContextID = contextID
 
@@ -269,7 +269,7 @@ func (a *OpenAICompatibleAgentImpl) RunWithStream(ctx context.Context, messages 
 
 						chunkMessage := types.NewAssistantMessage(
 							fmt.Sprintf("chunk-%d-%d", iteration, len(fullContent)),
-							[]types.Part{types.NewTextPart(*choice.Delta.Content)},
+							[]types.Part{types.CreateTextPart(*choice.Delta.Content)},
 						)
 
 						select {
