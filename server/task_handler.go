@@ -659,15 +659,15 @@ func (h *DefaultA2AProtocolHandler) writeArtifactUpdate(c *gin.Context, id *type
 	})
 }
 
-// writeStatusUpdate streams the task's current status as a statusUpdate response.
-func (h *DefaultA2AProtocolHandler) writeStatusUpdate(c *gin.Context, id *types.Value, task *types.Task) error {
+// writeStatusUpdate streams the given status as a statusUpdate response.
+func (h *DefaultA2AProtocolHandler) writeStatusUpdate(c *gin.Context, id *types.Value, task *types.Task, status types.TaskStatus) error {
 	return writeSSEEvent(c, &types.JSONRPCSuccessResponse{
 		JSONRPC: "2.0",
 		ID:      id,
 		Result: types.StreamResponse{StatusUpdate: &types.TaskStatusUpdateEvent{
 			TaskID:    task.ID,
 			ContextID: task.GetContextID(),
-			Status:    task.Status,
+			Status:    status,
 		}},
 	})
 }
@@ -732,32 +732,15 @@ func (h *DefaultA2AProtocolHandler) HandleMessageStream(c *gin.Context, req type
 		return
 	}
 
-	var accumulatedText string
-
 	for event := range eventsChan {
 		switch event.Type() {
 		case types.EventDelta:
 			var deltaMessage types.Message
 			if err := event.DataAs(&deltaMessage); err == nil {
-				for _, part := range deltaMessage.Parts {
-					if part.Text != nil {
-						accumulatedText += *part.Text
-					}
-				}
-				h.logger.Debug("accumulated delta text",
-					zap.String("task_id", task.ID),
-					zap.Int("total_length", len(accumulatedText)))
-
 				task.Status.Message = &deltaMessage
 				task.Status.State = types.TaskStateWorking
 
-				deltaResponse := types.JSONRPCSuccessResponse{
-					JSONRPC: "2.0",
-					ID:      req.ID,
-					Result:  types.StreamResponse{StatusUpdate: &types.TaskStatusUpdateEvent{TaskID: task.ID, ContextID: task.GetContextID(), Status: task.Status}},
-				}
-
-				if err := writeSSEEvent(c, &deltaResponse); err != nil {
+				if err := h.writeStatusUpdate(c, req.ID, task, task.Status); err != nil {
 					h.logger.Error("failed to write delta", zap.Error(err))
 					return
 				}
@@ -788,19 +771,7 @@ func (h *DefaultA2AProtocolHandler) HandleMessageStream(c *gin.Context, req type
 
 				task.Status.State = statusData.State
 
-				statusUpdate := types.TaskStatusUpdateEvent{
-					TaskID:    task.ID,
-					ContextID: task.GetContextID(),
-					Status:    statusData,
-				}
-
-				statusResponse := types.JSONRPCSuccessResponse{
-					JSONRPC: "2.0",
-					ID:      req.ID,
-					Result:  types.StreamResponse{StatusUpdate: &statusUpdate},
-				}
-
-				if err := writeSSEEvent(c, &statusResponse); err != nil {
+				if err := h.writeStatusUpdate(c, req.ID, task, statusData); err != nil {
 					h.logger.Error("failed to write status change", zap.Error(err))
 					return
 				}
@@ -817,22 +788,10 @@ func (h *DefaultA2AProtocolHandler) HandleMessageStream(c *gin.Context, req type
 					zap.String("task_id", task.ID),
 					zap.Stringp("context_id", task.ContextID))
 
-				statusUpdate := types.TaskStatusUpdateEvent{
-					TaskID:    task.ID,
-					ContextID: task.GetContextID(),
-					Status: types.TaskStatus{
-						State:   types.TaskStateInputRequired,
-						Message: &inputMessage,
-					},
-				}
-
-				statusResponse := types.JSONRPCSuccessResponse{
-					JSONRPC: "2.0",
-					ID:      req.ID,
-					Result:  types.StreamResponse{StatusUpdate: &statusUpdate},
-				}
-
-				if err := writeSSEEvent(c, &statusResponse); err != nil {
+				if err := h.writeStatusUpdate(c, req.ID, task, types.TaskStatus{
+					State:   types.TaskStateInputRequired,
+					Message: &inputMessage,
+				}); err != nil {
 					h.logger.Error("failed to write input-required status", zap.Error(err))
 					return
 				}
@@ -1126,7 +1085,7 @@ func (h *DefaultA2AProtocolHandler) HandleTaskResubscribe(c *gin.Context, req ty
 
 	if task.Status.State.IsInterrupted() {
 		h.pollTask(c.Request.Context(), task, types.TaskState.IsTerminal, func(latest *types.Task) error {
-			return h.writeStatusUpdate(c, req.ID, latest)
+			return h.writeStatusUpdate(c, req.ID, latest, latest.Status)
 		})
 		return
 	}
@@ -1166,12 +1125,7 @@ func (h *DefaultA2AProtocolHandler) HandleTaskResubscribe(c *gin.Context, req ty
 			if err := event.DataAs(&deltaMessage); err == nil {
 				task.Status.Message = &deltaMessage
 				task.Status.State = types.TaskStateWorking
-				deltaResponse := types.JSONRPCSuccessResponse{
-					JSONRPC: "2.0",
-					ID:      req.ID,
-					Result:  types.StreamResponse{StatusUpdate: &types.TaskStatusUpdateEvent{TaskID: task.ID, ContextID: task.GetContextID(), Status: task.Status}},
-				}
-				if err := writeSSEEvent(c, &deltaResponse); err != nil {
+				if err := h.writeStatusUpdate(c, req.ID, task, task.Status); err != nil {
 					h.logger.Error("failed to write delta", zap.Error(err))
 					return
 				}
@@ -1187,17 +1141,7 @@ func (h *DefaultA2AProtocolHandler) HandleTaskResubscribe(c *gin.Context, req ty
 			var statusData types.TaskStatus
 			if err := event.DataAs(&statusData); err == nil {
 				task.Status.State = statusData.State
-				statusEvent := types.TaskStatusUpdateEvent{
-					TaskID:    task.ID,
-					ContextID: task.GetContextID(),
-					Status:    statusData,
-				}
-				statusResponse := types.JSONRPCSuccessResponse{
-					JSONRPC: "2.0",
-					ID:      req.ID,
-					Result:  types.StreamResponse{StatusUpdate: &statusEvent},
-				}
-				if err := writeSSEEvent(c, &statusResponse); err != nil {
+				if err := h.writeStatusUpdate(c, req.ID, task, statusData); err != nil {
 					h.logger.Error("failed to write status change", zap.Error(err))
 					return
 				}
