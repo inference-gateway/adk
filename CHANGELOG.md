@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.35.3](https://github.com/inference-gateway/adk/compare/v0.35.2...v0.35.3) (2026-12-07)
+
+### 👷 CI
+
+* **release:** bump semantic-release to 26.0.1 on node 26 ([#462](https://github.com/inference-gateway/adk/issues/462)) ([336edf3](https://github.com/inference-gateway/adk/commit/336edf39e36d98de55df9779ea6b41fddb9cd5a9))
+
 ## [0.35.2](https://github.com/inference-gateway/adk/compare/v0.35.1...v0.35.2) (2026-12-07)
 
 ### ♻️ Improvements
