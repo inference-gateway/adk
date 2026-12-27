@@ -125,6 +125,7 @@ Via the included Inference Gateway:
 - DeepSeek
 - Elevenlabs
 - Google (Gemini)
+- Greenpt
 - Groq
 - llama.cpp
 - Local
