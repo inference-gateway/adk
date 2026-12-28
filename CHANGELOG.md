@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.36.0](https://github.com/inference-gateway/adk/compare/v0.35.3...v0.36.0) (2026-12-28)
+
+### ✨ Features
+
+* sync generated types with schemas v1.19.0 ([#468](https://github.com/inference-gateway/adk/issues/468)) ([f0ef4b7](https://github.com/inference-gateway/adk/commit/f0ef4b74a222c1d0af3abb46c0ee3248cfbef5d0))
+
+### 🐛 Bug Fixes
+
+* **server:** guard task retention cleanup against concurrent use ([#471](https://github.com/inference-gateway/adk/issues/471)) ([b262050](https://github.com/inference-gateway/adk/commit/b2620507de1a6357c2b62158d00281fbd9dca143))
+
+### 👷 CI
+
+* **deps:** bump github.com/inference-gateway/sdk ([#465](https://github.com/inference-gateway/adk/issues/465)) ([738200e](https://github.com/inference-gateway/adk/commit/738200e29316a24d7558102b6343bad04db3298e))
+* **deps:** bump github.com/klauspost/compress ([#464](https://github.com/inference-gateway/adk/issues/464)) ([271e84e](https://github.com/inference-gateway/adk/commit/271e84e476b59617b2ad0578f285356e5be43bd8))
+* **deps:** bump github.com/klauspost/compress from 1.20.1 to 1.20.2 ([#463](https://github.com/inference-gateway/adk/issues/463)) ([2f68ba5](https://github.com/inference-gateway/adk/commit/2f68ba584d881c17bf22ee852d8ff517062abdaf))
+* **deps:** bump github.com/maxbrunsfeld/counterfeiter/v6 ([#466](https://github.com/inference-gateway/adk/issues/466)) ([5ecb698](https://github.com/inference-gateway/adk/commit/5ecb698249217c2d1b01c952e27d6493695fe082))
+* **deps:** bump the github-actions group with 2 updates ([#470](https://github.com/inference-gateway/adk/issues/470)) ([3d5f0ba](https://github.com/inference-gateway/adk/commit/3d5f0ba28f66e7dbae31257571119b038a3a37a2))
+* set up orchestrators from repos.yaml ([#467](https://github.com/inference-gateway/adk/issues/467)) ([d243c76](https://github.com/inference-gateway/adk/commit/d243c76693867d49e41ecca779d8bf06175bcc49))
+
 ## [0.35.3](https://github.com/inference-gateway/adk/compare/v0.35.2...v0.35.3) (2026-12-07)
 
 ### 👷 CI
