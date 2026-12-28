@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -57,4 +58,30 @@ func TestStartTaskProcessor_AppliesTaskRetention(t *testing.T) {
 
 	_, exists := srv.storage.GetTask("task-3")
 	assert.True(t, exists, "most recent completed task must stay retrievable")
+}
+
+// TestDefaultTaskManager_ConcurrentRetentionCleanup verifies that several task
+// processors sharing one task manager can start and stop retention cleanup at
+// the same time without closing the stop channel twice.
+func TestDefaultTaskManager_ConcurrentRetentionCleanup(t *testing.T) {
+	taskManager := NewDefaultTaskManager(zap.NewNop())
+	retentionConfig := serverConfig.TaskRetentionConfig{
+		MaxCompletedTasks: 2,
+		MaxFailedTasks:    2,
+		CleanupInterval:   time.Microsecond,
+	}
+
+	var processors sync.WaitGroup
+	for range 8 {
+		processors.Go(func() {
+			for range 500 {
+				taskManager.SetRetentionConfig(retentionConfig)
+				taskManager.StopCleanup()
+			}
+		})
+	}
+	processors.Wait()
+
+	assert.Nil(t, taskManager.stopCleanup)
+	assert.Nil(t, taskManager.cleanupTicker)
 }

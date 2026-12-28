@@ -87,9 +87,9 @@ type DefaultTaskManager struct {
 	pushNotificationConfigs   map[string]map[string]*types.TaskPushNotificationConfig
 	notificationSender        PushNotificationSender
 	pushNotificationConfigsMu sync.RWMutex
-	retentionConfig           serverConfig.TaskRetentionConfig
 	cleanupTicker             *time.Ticker
 	stopCleanup               chan struct{}
+	cleanupMu                 sync.Mutex
 	runningTasks              map[string]context.CancelFunc
 	runningTasksMu            sync.RWMutex
 }
@@ -820,10 +820,10 @@ func (tm *DefaultTaskManager) IsTaskPaused(taskID string) (bool, error) {
 
 // SetRetentionConfig sets the task retention configuration and starts automatic cleanup
 func (tm *DefaultTaskManager) SetRetentionConfig(retentionConfig serverConfig.TaskRetentionConfig) {
-	tm.retentionConfig = retentionConfig
+	tm.cleanupMu.Lock()
+	defer tm.cleanupMu.Unlock()
 
-	// Stop existing cleanup if running
-	tm.StopCleanup()
+	tm.stopCleanupLocked()
 
 	// Start automatic cleanup if interval is configured
 	if retentionConfig.CleanupInterval > 0 {
@@ -836,7 +836,7 @@ func (tm *DefaultTaskManager) SetRetentionConfig(retentionConfig serverConfig.Ta
 			for {
 				select {
 				case <-ticker.C:
-					tm.cleanupWithRetention()
+					tm.cleanupWithRetention(retentionConfig)
 				case <-stop:
 					return
 				}
@@ -852,6 +852,13 @@ func (tm *DefaultTaskManager) SetRetentionConfig(retentionConfig serverConfig.Ta
 
 // StopCleanup stops the automatic cleanup process
 func (tm *DefaultTaskManager) StopCleanup() {
+	tm.cleanupMu.Lock()
+	defer tm.cleanupMu.Unlock()
+	tm.stopCleanupLocked()
+}
+
+// stopCleanupLocked stops the automatic cleanup process, the caller must hold cleanupMu
+func (tm *DefaultTaskManager) stopCleanupLocked() {
 	if tm.cleanupTicker != nil {
 		tm.cleanupTicker.Stop()
 		tm.cleanupTicker = nil
@@ -864,21 +871,21 @@ func (tm *DefaultTaskManager) StopCleanup() {
 }
 
 // cleanupWithRetention removes tasks based on retention configuration
-func (tm *DefaultTaskManager) cleanupWithRetention() {
-	if tm.retentionConfig.MaxCompletedTasks <= 0 && tm.retentionConfig.MaxFailedTasks <= 0 {
-		return // No retention limits configured
+func (tm *DefaultTaskManager) cleanupWithRetention(retentionConfig serverConfig.TaskRetentionConfig) {
+	if retentionConfig.MaxCompletedTasks <= 0 && retentionConfig.MaxFailedTasks <= 0 {
+		return
 	}
 
 	removedCount := tm.storage.CleanupTasksWithRetention(
-		tm.retentionConfig.MaxCompletedTasks,
-		tm.retentionConfig.MaxFailedTasks,
+		retentionConfig.MaxCompletedTasks,
+		retentionConfig.MaxFailedTasks,
 	)
 
 	if removedCount > 0 {
 		tm.logger.Info("cleaned up tasks based on retention policy",
 			zap.Int("removed_count", removedCount),
-			zap.Int("max_completed_tasks", tm.retentionConfig.MaxCompletedTasks),
-			zap.Int("max_failed_tasks", tm.retentionConfig.MaxFailedTasks))
+			zap.Int("max_completed_tasks", retentionConfig.MaxCompletedTasks),
+			zap.Int("max_failed_tasks", retentionConfig.MaxFailedTasks))
 	}
 }
 
