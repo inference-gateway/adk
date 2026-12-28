@@ -823,7 +823,6 @@ func (tm *DefaultTaskManager) SetRetentionConfig(retentionConfig serverConfig.Ta
 	tm.cleanupMu.Lock()
 	defer tm.cleanupMu.Unlock()
 
-	// Stop existing cleanup if running
 	tm.stopCleanupLocked()
 
 	// Start automatic cleanup if interval is configured
