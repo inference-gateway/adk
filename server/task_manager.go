@@ -873,7 +873,7 @@ func (tm *DefaultTaskManager) stopCleanupLocked() {
 // cleanupWithRetention removes tasks based on retention configuration
 func (tm *DefaultTaskManager) cleanupWithRetention(retentionConfig serverConfig.TaskRetentionConfig) {
 	if retentionConfig.MaxCompletedTasks <= 0 && retentionConfig.MaxFailedTasks <= 0 {
-		return // No retention limits configured
+		return
 	}
 
 	removedCount := tm.storage.CleanupTasksWithRetention(
