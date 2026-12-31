@@ -98,10 +98,12 @@ Via the included Inference Gateway:
 - Groq
 - llama.cpp
 - Local
+- Martllm
 - MiniMax
 - Mirelo
 - Mistral
 - Moonshot
+- Nexroute
 - Nvidia
 - Ollama
 - Ollama Cloud
