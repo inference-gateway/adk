@@ -1751,6 +1751,8 @@ components:
         - mirelo
         - local
         - greenpt
+        - martllm
+        - nexroute
       x-provider-configs:
         ollama:
           id: 'ollama'
@@ -2080,6 +2082,32 @@ components:
         greenpt:
           id: 'greenpt'
           url: 'https://api.greenpt.ai/v1'
+          auth_type: 'bearer'
+          endpoints:
+            models:
+              name: 'list_models'
+              method: 'GET'
+              endpoint: '/models'
+            chat:
+              name: 'chat_completions'
+              method: 'POST'
+              endpoint: '/chat/completions'
+        martllm:
+          id: 'martllm'
+          url: 'https://api.martllm.com/v1'
+          auth_type: 'bearer'
+          endpoints:
+            models:
+              name: 'list_models'
+              method: 'GET'
+              endpoint: '/models'
+            chat:
+              name: 'chat_completions'
+              method: 'POST'
+              endpoint: '/chat/completions'
+        nexroute:
+          id: 'nexroute'
+          url: 'https://nexroute.run/v1'
           auth_type: 'bearer'
           endpoints:
             models:
@@ -5963,6 +5991,26 @@ components:
                   env: 'GREENPT_API_KEY'
                   type: string
                   description: 'GreenPT API Key'
+                  secret: true
+                - name: martllm_api_url
+                  env: 'MARTLLM_API_URL'
+                  type: string
+                  default: 'https://api.martllm.com/v1'
+                  description: 'MartLLM API URL'
+                - name: martllm_api_key
+                  env: 'MARTLLM_API_KEY'
+                  type: string
+                  description: 'MartLLM API Key'
+                  secret: true
+                - name: nexroute_api_url
+                  env: 'NEXROUTE_API_URL'
+                  type: string
+                  default: 'https://nexroute.run/v1'
+                  description: 'NexRoute API URL'
+                - name: nexroute_api_key
+                  env: 'NEXROUTE_API_KEY'
+                  type: string
+                  description: 'NexRoute API Key'
                   secret: true
           - routing:
               title: 'Routing'
